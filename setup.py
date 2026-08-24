@@ -33,6 +33,7 @@ setup(
               if package.startswith('xenoverse')],
     package_data={'xenoverse': [
         './mazeworld/envs/img/*',
+        './chemverse/worlds/*.json',
         ]
     },
     python_requires='>=3.8',

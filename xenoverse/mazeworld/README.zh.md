@@ -221,11 +221,19 @@ env = gym.make(
 
 ## 动作空间
 
-MazeWorld 通过 `action_space_type` 支持三种动作模式：
+MazeWorld 通过 `action_space_type` 兼容常见的导航动作空间：
 
-- `Discrete16`
-- `Discrete32`
-- `Continuous`
+| 模式 | Gymnasium 空间 | 动作 |
+| --- | --- | --- |
+| `Discrete3` | `Discrete(3)` | 前进、原地左转、原地右转 |
+| `Discrete4` | `Discrete(4)` | 前进、后退、原地左转、原地右转 |
+| `Discrete5` | `Discrete(5)` | 停止，以及 `Discrete4` 的四个动作 |
+| `Discrete9` | `Discrete(9)` | 转向 `(-0.5, 0, 0.5)` 与速度 `(-1, 0, 1)` 的全部组合 |
+| `Discrete16` | `Discrete(16)` | 保持不变的旧版默认动作表 |
+| `Discrete32` | `Discrete(32)` | 保持不变的旧版扩展动作表 |
+| `MultiDiscrete` | `MultiDiscrete([n_turn, n_speed])` | 分别选择转向率与速度的索引 |
+| `Custom` | `Discrete(len(discrete_actions))` | 显式指定 `(turn_rate, walk_speed)` 对 |
+| `Continuous` | `Box(-1, 1, (2,))` | `(turn_rate, walk_speed)` 向量 |
 
 示例：
 
@@ -237,12 +245,61 @@ env = gym.make(
 )
 ```
 
+### 动作 Prompt
+
+调用 `get_action_prompt()` 可获取适合直接传入 agent prompt 的当前动作模式说明；无需先设置任务或调用 `reset()`。通过 `gym.make` 创建的环境需要经由 `unwrapped` 访问底层环境：
+
+```python
+action_prompt = env.unwrapped.get_action_prompt(language="zh")
+# 传入 language="en" 可获取英文版本。
+```
+
+对于 `Discrete16`、`Discrete32` 和 `Custom`，prompt 会包含动作编号映射；对于 `MultiDiscrete`，会包含当前的转向和速度档位。
+
 ### 离散模式
 
-- `Discrete16` 是默认选项。
-- `Discrete32` 提供更大的离散动作集合。
+- `Discrete16` 仍然是默认选项，且动作索引保持不变。
+- `Discrete3`、`Discrete4` 和 `Discrete5` 适合常见的紧凑导航控制。
+- `Discrete9` 是默认 `MultiDiscrete` 控制网格的展平版本。
+- `Discrete32` 保留原来的更大离散动作集合。
 
-这两种模式都支持内置 `SmartSLAMAgent`。
+内置 `SmartSLAMAgent` 支持所有扁平离散模式，包括 `Custom`；导航效果取决于提供的动作分辨率。
+
+### MultiDiscrete 模式
+
+`MultiDiscrete` 适合策略将转向和移动作为两个独立离散决策的场景。动作格式为 `[turn_index, speed_index]`。
+默认档位为 `turn_rates=(-0.5, 0, 0.5)` 和 `walk_speeds=(-1, 0, 1)`，两者都可替换为 `[-1, 1]` 内的归一化数值。
+
+```python
+env = gym.make(
+    "mazeworld-v2",
+    action_space_type="MultiDiscrete",
+    turn_rates=(-0.5, 0.0, 0.5),
+    walk_speeds=(0.0, 0.5, 1.0),
+    enable_render=False,
+)
+
+# 选择 turn_rates[2] 和 walk_speeds[1]。
+obs, reward, terminated, truncated, info = env.step([2, 1])
+```
+
+### 自定义离散模式
+
+使用 `Custom` 定义任务专用的离散控制器。每个动作是 `(turn_rate, walk_speed)`，两个值都必须为有限数且位于 `[-1, 1]`。
+
+```python
+env = gym.make(
+    "mazeworld-v2",
+    action_space_type="Custom",
+    discrete_actions=[
+        (0.0, 0.0),   # 停止
+        (0.0, 1.0),   # 前进
+        (-0.25, 0.0), # 左转
+        (0.25, 0.0),  # 右转
+    ],
+    enable_render=False,
+)
+```
 
 ### 连续模式
 
@@ -383,7 +440,7 @@ env.save_trajectory("trajectory.png")
 ## 常见坑
 
 - `env.reset()` 之前必须先调用 `env.set_task(task)`。
-- `SmartSLAMAgent` 只支持 `Discrete16` 或 `Discrete32`。
+- `SmartSLAMAgent` 需要扁平离散模式（`Discrete*` 或 `Custom`），不支持 `MultiDiscrete` 或 `Continuous`。
 - 不要同时打开 agent 侧渲染和环境侧渲染，除非你明确需要两个窗口。
 - `get_local_map()` 和 `get_global_map()` 返回的是 `(surface, numpy_array)`，不是单独的数组。
 - `command_in_observation=True` 会直接修改图像观测，在图像中叠加命令颜色条。

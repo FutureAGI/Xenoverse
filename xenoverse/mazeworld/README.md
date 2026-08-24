@@ -221,11 +221,20 @@ You can also read the current command color from `info["command"]`.
 
 ## Action Spaces
 
-MazeWorld supports three action-space modes through `action_space_type`:
+MazeWorld accepts common navigation action-space layouts through
+`action_space_type`:
 
-- `Discrete16`
-- `Discrete32`
-- `Continuous`
+| Mode | Gymnasium space | Actions |
+| --- | --- | --- |
+| `Discrete3` | `Discrete(3)` | forward, turn left in place, turn right in place |
+| `Discrete4` | `Discrete(4)` | forward, backward, turn left in place, turn right in place |
+| `Discrete5` | `Discrete(5)` | stop, then the four `Discrete4` actions |
+| `Discrete9` | `Discrete(9)` | all combinations of turn `(-0.5, 0, 0.5)` and speed `(-1, 0, 1)` |
+| `Discrete16` | `Discrete(16)` | legacy default action table |
+| `Discrete32` | `Discrete(32)` | legacy extended action table |
+| `MultiDiscrete` | `MultiDiscrete([n_turn, n_speed])` | independent turn-rate and speed indices |
+| `Custom` | `Discrete(len(discrete_actions))` | explicit `(turn_rate, walk_speed)` pairs |
+| `Continuous` | `Box(-1, 1, (2,))` | `(turn_rate, walk_speed)` vector |
 
 Example:
 
@@ -237,12 +246,71 @@ env = gym.make(
 )
 ```
 
+### Action prompts
+
+Call `get_action_prompt()` to obtain a short instruction for the configured
+action mode. It is available before setting a task or calling `reset()`. For
+an environment returned by `gym.make`, access the base environment through
+`unwrapped`:
+
+```python
+action_prompt = env.unwrapped.get_action_prompt(language="en")
+# Use language="zh" for the Chinese version.
+```
+
+The prompt includes action-id mappings for `Discrete16`, `Discrete32`, and
+`Custom`, and the current turn/speed levels for `MultiDiscrete`.
+
 ### Discrete modes
 
-- `Discrete16` is the default.
-- `Discrete32` exposes a larger discrete action set.
+- `Discrete16` remains the default, and its action indices are unchanged.
+- `Discrete3`, `Discrete4`, and `Discrete5` are compact controls commonly
+  used by navigation tasks.
+- `Discrete9` is the flattened version of the default `MultiDiscrete` grid.
+- `Discrete32` exposes the original larger discrete action set.
 
-These are the supported modes for the built-in `SmartSLAMAgent`.
+The built-in `SmartSLAMAgent` supports all flat discrete modes, including
+`Custom`. Its navigation quality depends on the supplied action resolution.
+
+### MultiDiscrete mode
+
+`MultiDiscrete` is useful when a policy predicts turning and movement as two
+separate categorical decisions. The action is `[turn_index, speed_index]`.
+The default levels are `turn_rates=(-0.5, 0, 0.5)` and
+`walk_speeds=(-1, 0, 1)`; both can be replaced with normalized values in
+`[-1, 1]`.
+
+```python
+env = gym.make(
+    "mazeworld-v2",
+    action_space_type="MultiDiscrete",
+    turn_rates=(-0.5, 0.0, 0.5),
+    walk_speeds=(0.0, 0.5, 1.0),
+    enable_render=False,
+)
+
+# Select turn_rates[2] and walk_speeds[1].
+obs, reward, terminated, truncated, info = env.step([2, 1])
+```
+
+### Custom discrete mode
+
+Use `Custom` to define a task-specific discrete controller. Every pair is
+`(turn_rate, walk_speed)` and each value must be finite and in `[-1, 1]`.
+
+```python
+env = gym.make(
+    "mazeworld-v2",
+    action_space_type="Custom",
+    discrete_actions=[
+        (0.0, 0.0),   # stop
+        (0.0, 1.0),   # forward
+        (-0.25, 0.0), # turn left
+        (0.25, 0.0),  # turn right
+    ],
+    enable_render=False,
+)
+```
 
 ### Continuous mode
 
@@ -383,7 +451,8 @@ You can customize these through task-sampler arguments such as:
 ## Common Pitfalls
 
 - Call `env.set_task(task)` before `env.reset()`.
-- `SmartSLAMAgent` works only with `Discrete16` or `Discrete32`.
+- `SmartSLAMAgent` requires a flat discrete mode (`Discrete*` or `Custom`),
+  not `MultiDiscrete` or `Continuous`.
 - Do not enable both agent-side rendering and environment-side rendering at the same time unless you intentionally want competing windows.
 - `get_local_map()` and `get_global_map()` return `(surface, numpy_array)`, not just the array.
 - `command_in_observation=True` changes the image observation by overlaying the command color bar.
