@@ -114,6 +114,7 @@ class MazeWorldContinuous3D(MazeWorldEnvBase):
             visibility_3D=12.0,
             command_in_observation=False,
             action_space_type="Discrete16",  # Must choose in Discrete16, Discrete32, Continuous
+            discrete_actions=None,
             ):
         super(MazeWorldContinuous3D, self).__init__(
             "Continuous3D",
@@ -121,6 +122,9 @@ class MazeWorldContinuous3D(MazeWorldEnvBase):
             render_scale=render_scale,
             max_steps=max_steps
         )
+        # Keep the configured action-space name available to producers and
+        # wrappers that serialize the environment contract.
+        self.action_space_type = action_space_type
         self.maze_core = MazeCoreContinuous3D(
                 resolution_horizon = resolution[0],
                 resolution_vertical = resolution[1],
@@ -130,19 +134,36 @@ class MazeWorldContinuous3D(MazeWorldEnvBase):
                 )
         
         self.inner_action_list  = None
-        if(action_space_type == "Discrete16"):
-            self.action_space = spaces.Discrete(16)
-            # Using Default Discrete Actions
-            self.inner_action_list = DEFAULT_ACTION_SPACE_16
-        elif(action_space_type == "Discrete32"):
-            self.action_space = spaces.Discrete(32)
-            # Using Default Discrete Actions
-            self.inner_action_list = DEFAULT_ACTION_SPACE_32
+        if action_space_type.startswith("Discrete"):
+            try:
+                action_count = int(action_space_type.removeprefix("Discrete"))
+            except ValueError:
+                action_count = 0
+            source_actions = DEFAULT_ACTION_SPACE_32 if action_count > 16 else DEFAULT_ACTION_SPACE_16
+            if action_count < 3 or action_count > len(source_actions):
+                raise ValueError("Invalid action count for {}".format(action_space_type))
+            self.inner_action_list = list(discrete_actions or source_actions[:action_count])
+            if len(self.inner_action_list) != action_count:
+                raise ValueError("discrete_actions length must match {}".format(action_space_type))
+            self.action_space = spaces.Discrete(action_count)
+        elif action_space_type == "Custom":
+            if not discrete_actions:
+                raise ValueError("Custom action space requires discrete_actions")
+            self.inner_action_list = list(discrete_actions)
+            self.action_space = spaces.Discrete(len(self.inner_action_list))
         elif(action_space_type == "Continuous"):
             # Turning Left/Right and go backward / forward
             self.action_space = spaces.Box(low=-1, high=1, shape=(2,), dtype=numpy.float32)
+        elif action_space_type == "MultiDiscrete":
+            # Factorized turn and speed controls. The producer serializes
+            # indices while the environment applies the corresponding rates.
+            self._turn_rates = (-0.5, -0.2, 0.0, 0.2, 0.5)
+            self._walk_speeds = (-1.0, -0.5, 0.0, 0.5, 1.0)
+            self.action_space = spaces.MultiDiscrete(
+                [len(self._turn_rates), len(self._walk_speeds)]
+            )
         else:
-            raise ValueError("Invalid Action Space Type {}. Can only accept Discrete16, Discrete32, Continuous".format(action_space_type))
+            raise ValueError("Invalid Action Space Type {}".format(action_space_type))
 
         # observation is the x, y coordinate of the grid
         # The renderer stores pixels as (W, H, C), but the public Gym
@@ -154,8 +175,14 @@ class MazeWorldContinuous3D(MazeWorldEnvBase):
             pygame.time.delay(20) # 50 FPS
             tr, ws = self.maze_core.movement_control(self.keyboard_press)
         else:
-            if(self.inner_action_list is not None):
+            if self.inner_action_list is not None:
                 tr, ws = self.inner_action_list[action]
+            elif self.action_space_type == "MultiDiscrete":
+                indices = numpy.asarray(action, dtype=numpy.int64).reshape(-1)
+                if indices.size != 2:
+                    raise ValueError("MultiDiscrete action must contain turn and speed indices")
+                tr = self._turn_rates[int(indices[0])]
+                ws = self._walk_speeds[int(indices[1])]
             else:
                 tr, ws = action
         if(tr is None or ws is None):
