@@ -1,0 +1,110 @@
+<?xml version="1.0" ?>
+<mujoco model="random_humanoid">
+  <compiler angle="degree" inertiafromgeom="true"/>
+  <default>
+    <joint armature="1" damping="1" limited="true"/>
+    <geom conaffinity="1" condim="1" contype="1" margin="0.001" material="geom" rgba="0.8 0.6 .4 1"/>
+    <motor ctrllimited="true" ctrlrange="-.4 .4"/>
+  </default>
+  <option integrator="RK4" iterations="50" solver="PGS" timestep="0.003"/>
+  <size nkey="5" nuser_geom="1"/>
+  <visual>
+    <map fogend="5" fogstart="3"/>
+  </visual>
+  <asset>
+    <texture builtin="gradient" height="100" rgb1=".4 .5 .6" rgb2="0 0 0" type="skybox" width="100"/>
+    <texture builtin="flat" height="1278" mark="cross" markrgb="1 1 1" name="texgeom" random="0.01" rgb1="0.8 0.6 0.4" rgb2="0.8 0.6 0.4" type="cube" width="127"/>
+    <texture builtin="checker" height="100" name="texplane" rgb1="0 0 0" rgb2="0.8 0.8 0.8" type="2d" width="100"/>
+    <material name="MatPlane" reflectance="0.5" shininess="1" specular="1" texrepeat="60 60" texture="texplane"/>
+    <material name="geom" texture="texgeom" texuniform="true"/>
+  </asset>
+  <worldbody>
+    <geom condim="3" friction="1.1916784996568908 .1 .1" type="plane" size="20 20 0.125" material="MatPlane" name="floor" pos="0 0 0" rgba="0.8 0.9 0.8 1"/>
+    <body name="torso" pos="0 0 2.382747">
+      <joint name="root" type="free" axis="0 1 0" armature="0.0" damping="0.0" stiffness="0.0"/>
+      <geom name="torso1" pos="0 0 0" fromto="0 -0.105529 0 0 0.105529 0" size="0.089345" type="capsule"/>
+      <geom name="head" pos="0 0 0.172982" size="0.085614" type="sphere"/>
+      <geom name="uwaist" fromto="-0.010377 -0.061814 -0.187689 -0.010377 0.061814 -0.187689" size="0.105113" type="capsule"/>
+      <body name="lwaist" pos="-0.018697 0 -0.398319">
+        <joint name="abdomen_z" type="hinge" axis="0 0 1" armature="0.026772" damping="3.215238" stiffness="11.013351" range="-46.8305 57.362751"/>
+        <joint name="abdomen_y" type="hinge" axis="0 1 0" armature="0.025148" damping="9.752648" stiffness="6.809566" range="-74.31428 47.843794"/>
+        <geom name="lwaist1" type="capsule" fromto="-0.0 -0.062261 -0.0 0.0 0.062261 0.0" size="0.104356"/>
+        <body name="pelvis" pos="0 0 -0.253508">
+          <joint name="abdomen_x" type="hinge" axis="1 0 0" pos="0 0 0.167412" armature="0.02644" damping="2.846523" stiffness="18.061864" range="-74.582927 74.582927"/>
+          <geom name="pelvis1" type="capsule" fromto="-0.0 -0.094494 -0.0 0.0 0.094494 0.0" size="0.156671"/>
+          <body name="left_thigh" pos="0.015019 0.091109 0.003097">
+            <joint name="left_hip_x" type="hinge" axis="-1 0 0" armature="0.014534" damping="3.656473" stiffness="10.090041" range="-27.433342 6.101988"/>
+            <joint name="left_hip_y" type="hinge" axis="0 1 0" armature="0.019616" damping="6.843359" stiffness="15.968527" range="-47.504695 16.781816"/>
+            <joint name="left_hip_z" type="hinge" axis="0 0 -1" armature="0.01208" damping="8.74928" stiffness="16.891651" range="-148.098969 31.774382"/>
+            <geom name="left_thigh1" type="capsule" fromto="0 0 0 0.0 -0.021788 -0.502786" size="0.08854"/>
+            <body name="left_shin" pos="0 0 -0.643655">
+              <joint name="left_knee" type="hinge" axis="1 0 0" armature="0.01735" damping="8.001677" stiffness="16.225082" range="-153.426838 2.921005"/>
+              <geom name="left_shin1" type="capsule" fromto="0 0 0 0.0 0.0 -0.37968" size="0.043495"/>
+              <geom name="left_foot" pos="0 0 -0.581614" size="0.148077" type="sphere" user="0"/>
+            </body>
+          </body>
+          <body name="right_thigh" pos="0.015019 -0.091109 0.003097">
+            <joint name="right_hip_x" type="hinge" axis="1 0 0" armature="0.014534" damping="3.656473" stiffness="10.090041" range="-27.433342 6.101988"/>
+            <joint name="right_hip_y" type="hinge" axis="0 1 0" armature="0.019616" damping="6.843359" stiffness="15.968527" range="-47.504695 16.781816"/>
+            <joint name="right_hip_z" type="hinge" axis="0 0 1" armature="0.01208" damping="8.74928" stiffness="16.891651" range="-148.098969 31.774382"/>
+            <geom name="right_thigh1" type="capsule" fromto="0 0 0 0.0 0.021788 -0.502786" size="0.08854"/>
+            <body name="right_shin" pos="0 0 -0.643655">
+              <joint name="right_knee" type="hinge" axis="1 0 0" armature="0.01735" damping="8.001677" stiffness="16.225082" range="-153.426838 2.921005"/>
+              <geom name="right_shin1" type="capsule" fromto="0 0 0 0.0 0.0 -0.37968" size="0.043495"/>
+              <geom name="right_foot" pos="0 0 -0.581614" size="0.148077" type="sphere" user="0"/>
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="left_upper_arm" pos="0 0.180907 0.08045">
+        <joint name="left_shoulder1" type="hinge" axis="2 -1 1" armature="0.008188" damping="2.86862" stiffness="1.011125" range="-111.685295 101.296828"/>
+        <joint name="left_shoulder2" type="hinge" axis="0 1 1" armature="0.005611" damping="6.333397" stiffness="1.547171" range="-88.90682 56.949145"/>
+        <geom name="left_upper_arm1" type="capsule" fromto="0 0 0 0.163597 0.163597 -0.163597" size="0.065715"/>
+        <body name="left_lower_arm" pos="0.183232 0.183232 -0.183232">
+          <joint name="left_elbow" type="hinge" axis="0 -1 -1" armature="0.005843" damping="9.284073" stiffness="1.329207" range="-77.878799 41.614632"/>
+          <geom name="left_lower_arm1" type="capsule" fromto="0.018879 -0.018879 0.018879 0.11628 -0.11628 0.11628" size="0.030565"/>
+          <geom name="left_hand" pos="0.113806 -0.113806 0.113806" size="0.023008" type="sphere" user="0"/>
+        </body>
+      </body>
+      <body name="right_upper_arm" pos="0 -0.180907 0.08045">
+        <joint name="right_shoulder1" type="hinge" axis="2 1 1" armature="0.008188" damping="2.86862" stiffness="1.011125" range="-111.685295 101.296828"/>
+        <joint name="right_shoulder2" type="hinge" axis="0 -1 1" armature="0.005611" damping="6.333397" stiffness="1.547171" range="-88.90682 56.949145"/>
+        <geom name="right_upper_arm1" type="capsule" fromto="0 0 0 0.163597 -0.163597 -0.163597" size="0.065715"/>
+        <body name="right_lower_arm" pos="0.183232 -0.183232 -0.183232">
+          <joint name="right_elbow" type="hinge" axis="0 -1 1" armature="0.005843" damping="9.284073" stiffness="1.329207" range="-77.878799 41.614632"/>
+          <geom name="right_lower_arm1" type="capsule" fromto="0.018879 0.018879 0.018879 0.11628 0.11628 0.11628" size="0.030565"/>
+          <geom name="right_hand" pos="0.113806 0.113806 0.113806" size="0.023008" type="sphere" user="0"/>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+  <tendon>
+    <fixed name="left_hipknee">
+      <joint coef="-0.513397" joint="left_hip_y"/>
+      <joint coef="0.513397" joint="left_knee"/>
+    </fixed>
+    <fixed name="right_hipknee">
+      <joint coef="-0.513397" joint="right_hip_y"/>
+      <joint coef="0.513397" joint="right_knee"/>
+    </fixed>
+  </tendon>
+  <actuator>
+    <motor joint="abdomen_z" gear="146.832455" name="abdomen_z"/>
+    <motor joint="abdomen_y" gear="146.832455" name="abdomen_y"/>
+    <motor joint="abdomen_x" gear="146.832455" name="abdomen_x"/>
+    <motor joint="left_hip_x" gear="195.008262" name="left_hip_x"/>
+    <motor joint="left_hip_y" gear="182.595962" name="left_hip_y"/>
+    <motor joint="left_hip_z" gear="189.56647" name="left_hip_z"/>
+    <motor joint="left_knee" gear="213.374158" name="left_knee"/>
+    <motor joint="left_shoulder1" gear="42.927443" name="left_shoulder1"/>
+    <motor joint="left_shoulder2" gear="43.748311" name="left_shoulder2"/>
+    <motor joint="left_elbow" gear="23.953115" name="left_elbow"/>
+    <motor joint="right_hip_x" gear="195.008262" name="right_hip_x"/>
+    <motor joint="right_hip_y" gear="182.595962" name="right_hip_y"/>
+    <motor joint="right_hip_z" gear="189.56647" name="right_hip_z"/>
+    <motor joint="right_knee" gear="213.374158" name="right_knee"/>
+    <motor joint="right_shoulder1" gear="42.927443" name="right_shoulder1"/>
+    <motor joint="right_shoulder2" gear="43.748311" name="right_shoulder2"/>
+    <motor joint="right_elbow" gear="23.953115" name="right_elbow"/>
+  </actuator>
+</mujoco>

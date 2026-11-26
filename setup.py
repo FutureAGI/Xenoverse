@@ -36,7 +36,7 @@ setup(
         './chemverse/worlds/*.json',
         ]
     },
-    python_requires='>=3.8',
+    python_requires='>=3.10',
     tests_require=['pytest', 'mock'],
     include_package_data=True,
     install_requires=[
@@ -46,6 +46,7 @@ setup(
         'six>=1.12.0',
         'pygame>=2.6.0',
         'numba>=0.58.1',
+        'attrs>=21.3.0',
         'scipy'
     ],
     extras_require={},

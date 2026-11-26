@@ -15,7 +15,6 @@
 import sys
 import _io
 import numpy
-from numpy import random
 
 class MetaLangV1(object):
     """
@@ -36,17 +35,18 @@ class MetaLangV1(object):
         self.task_set = False
         assert self.L > 1
 
-    def add_noise(self, seq):
+    def add_noise(self, seq, rng=None):
         """
         Add noise to a sequence, return the new sequence
         """
-        noise_value = random.randint(0, self.n_vocab, size=(numpy.shape(seq)), dtype="int32")
-        noise_ratio = (random.random(size=(numpy.shape(seq))) < self.error_ratio).astype("int32")
-        mask_ratio = (random.random(size=(numpy.shape(seq))) < self.mask_ratio).astype("int32")
+        rng = rng if rng is not None else numpy.random.default_rng()
+        noise_value = rng.integers(2, self.n_vocab, size=numpy.shape(seq), dtype="int32")
+        noise_ratio = (rng.random(size=numpy.shape(seq)) < self.error_ratio).astype("int32")
+        mask_ratio = (rng.random(size=numpy.shape(seq)) < self.mask_ratio).astype("int32")
         diff = noise_value - seq
         diff = diff * (noise_ratio!=0).astype("int32")
         new_seq = seq + diff
-        new_seq = new_seq * (1 -  mask_ratio * noise_ratio)
+        new_seq = numpy.where(mask_ratio * noise_ratio, self.MaskID, new_seq)
         return new_seq
 
     def set_task(self, task):
@@ -59,25 +59,35 @@ class MetaLangV1(object):
             raise Exception("Please set task before using data generator")
         features = []
         labels = []
+        segments = []
+        rng = numpy.random.default_rng(seed)
         cur_l = 0
         while cur_l < self.L + 1:
-            seq = self.patterns[random.randint(0, self.n_patterns)]
-            fea = self.add_noise(seq)
+            seq = self.patterns[int(rng.integers(0, self.n_patterns))]
+            fea = self.add_noise(seq, rng=rng)
             sep = numpy.array([self.SepID], dtype="int32")
             features.append(fea)
             labels.append(seq)
             features.append(sep)
             labels.append(sep)
+            segments.append({"type": "subsequence", "start": cur_l,
+                             "end": min(cur_l + len(seq), self.L)})
             cur_l += len(seq) + 1
         features = numpy.concatenate(features, axis=0).astype("int32")
         labels = numpy.concatenate(labels, axis=0).astype("int32")
+        self.last_segments = segments
         return features[:self.L], labels[1:(self.L+1)]
+
+    def sample_semantic(self, seed=None):
+        features, labels = self.data_generator(seed=seed)
+        return {"version": "v1", "input_ids": features.tolist(),
+                "target_ids": labels.tolist(), "segments": self.last_segments}
 
     def batch_generator(self, batch_size, seed=None):
         features = []
         labels = []
-        for _ in range(batch_size):
-            fea, lab = self.data_generator(seed=seed)
+        for index in range(batch_size):
+            fea, lab = self.data_generator(seed=None if seed is None else seed + index)
             features.append(fea.tolist())
             labels.append(lab.tolist())
         features = numpy.asarray(features)
@@ -111,7 +121,7 @@ class MetaLangV1(object):
 
     @property
     def MaskID(self):
-        return 0
+        return 1
 
     @property
     def PaddingID(self):

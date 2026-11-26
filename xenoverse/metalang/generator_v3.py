@@ -22,20 +22,28 @@ from xenoverse.metalang.metalangv3 import MetaLMV3Env
 from xenoverse.metalang.task_sampler import TaskSamplerV1, TaskSamplerV2, TaskSamplerV3
 from xenoverse.metalang.generator import _text_io
 
-def sample_and_check_task(vocab_size=32,
+def sample_and_check_task(vocab_size=None,
                           embedding_size=16,
                           hidden_size=32,
                           function_token_number=6,
-                          seed=None):
+                          seed=None,
+                          vocab_size_range=(32, 128),
+                          word_pools=None):
     env = MetaLMV3Env()
     reward_high = 0.0
     reward_low = 0.0
 
+    attempts = 0
     while(reward_high < 2.0 or reward_low > 0.0):
+        if attempts >= 100:
+            raise RuntimeError("could not sample a V3 task meeting reward thresholds")
         task = TaskSamplerV3(vocab_size=vocab_size,
                             embedding_size=embedding_size,
                             hidden_size=hidden_size,
-                            seed=seed)
+                            seed=None if seed is None else seed + attempts * 1000003,
+                            vocab_size_range=vocab_size_range,
+                            word_pools=word_pools)
+        attempts += 1
         env.set_task(task)
         obs = env.reset()
         next_obs, reward_low, _, _, info = env.step(env.policy(T=10000), 
@@ -174,7 +182,8 @@ def generate_data_v3_single_task_qa(task, T_choices=None, L=10000):
 
 def metalang_generator_v3(datatype='QAR',   #choices ['QAR', 'QA', 'QARA']
                        sample_type='sequences',
-                       vocab_size=32,
+                       vocab_size=None,
+                       vocab_size_range=(32, 128),
                        embedding_size=16,
                        hidden_size=32,
                        samples=1000,
@@ -200,7 +209,8 @@ def metalang_generator_v3(datatype='QAR',   #choices ['QAR', 'QA', 'QARA']
                                      embedding_size=embedding_size,
                                      hidden_size=hidden_size,
                                      function_token_number=6,
-                                     seed=seed_base) for _ in range(samples)]
+                                     seed=seed_base+i,
+                                     vocab_size_range=vocab_size_range) for i in range(samples)]
 
         output_file_name = output
         if(not output_file_name.endswith('.pkl')):
@@ -217,7 +227,8 @@ def metalang_generator_v3(datatype='QAR',   #choices ['QAR', 'QA', 'QARA']
             tasks = [sample_and_check_task(vocab_size=vocab_size,
                                           embedding_size=embedding_size,
                                           hidden_size=hidden_size,
-                                          function_token_number=6) for _ in range(samples)]
+                                          function_token_number=6,
+                                          vocab_size_range=vocab_size_range) for _ in range(samples)]
         random.shuffle(tasks)
         data = []
         for t in tasks:
@@ -235,7 +246,8 @@ if __name__=='__main__':
     parser.add_argument('--sample_type', type=str, choices=['tasks', 'sequences'], default='sequences', help='Generate tasks or sequences')
     parser.add_argument('--datatype', type=str, choices=['QAR', 'QA', 'QARA'], default='QAR', help='Query-Answer, Query-Answer-Reward, or Query-Answer-Reward-Answer')
     parser.add_argument('--task_file', type=str, default=None, help='Specify task file to generate from if the sample_type is sequences. Default will generate task on the fly.')
-    parser.add_argument('--vocab_size', type=int, default=32)
+    parser.add_argument('--vocab_size', type=int, default=None)
+    parser.add_argument('--vocab_size_range', nargs=2, type=int, default=(32, 128))
     parser.add_argument('--embedding_size', type=int, default=16)
     parser.add_argument('--hidden_size', type=int, default=32)
     parser.add_argument('--sequence_length', type=int, default=16000)
