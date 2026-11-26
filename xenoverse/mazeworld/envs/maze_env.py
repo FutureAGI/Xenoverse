@@ -237,7 +237,9 @@ class MazeWorldContinuous3D(MazeWorldEnvBase):
                     )
 
         # observation is the x, y coordinate of the grid
-        self.observation_space = spaces.Box(low=0, high=255, shape=(resolution[0], resolution[1], 3), dtype=numpy.uint8)
+        # The renderer stores pixels as (W, H, C), but the public Gym
+        # observation uses the conventional (H, W, C) layout.
+        self.observation_space = spaces.Box(low=0, high=255, shape=(resolution[1], resolution[0], 3), dtype=numpy.uint8)
 
     def action_control(self, action):
         if(action is None): # Only when there is no action input can we use keyboard control

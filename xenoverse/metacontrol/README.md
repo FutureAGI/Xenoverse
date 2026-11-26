@@ -84,6 +84,34 @@ usually make the humanoid fall quickly. For screenshots or video, use
 - `sample_acrobot(...)` returns randomized link geometry, masses, centers of mass, and gravity.
 - `sample_humanoid(root_path=None, noise_scale=1.0)` generates an XML file and returns its absolute path. Defaults to `xenoverse/metacontrol/assets/`.
 
+### CartPole and Acrobot
+
+`RandomCartPoleEnv` varies gravity, cart mass, pole mass, and pole length.
+`RandomAcrobotEnv` varies link lengths, masses, centers of mass, and gravity;
+its dynamics and termination use the sampled geometry. Both accept
+`set_task(task_config)`, `frameskip`, and `reset_bounds_scale`. Each `step(...)`
+repeats the action for `frameskip` simulator steps and accumulates reward.
+
+The registered default `frameskip` is `1` for both environments.
+`reset_bounds_scale` controls the initial state range; larger values can make
+episodes harder. See [random_cartpole.py](random_cartpole.py) and
+[random_acrobot.py](random_acrobot.py).
+
+### Humanoid
+
+`sample_humanoid(root_path=None, noise_scale=1.0)` returns an absolute path to
+a generated MuJoCo XML file. `noise_scale` must be in `[0, 1]`: `0` gives the
+neutral morphology and `1` enables the full bounded randomization. It varies
+limb proportions, torso and pelvis geometry, joint properties, actuator gears,
+and contact properties. Lengths vary by up to 12%, radii by up to 8%, joint
+dynamics and actuator strength by up to 20%, and joint limit endpoints by up to
+10%; floor friction stays in `[0.7, 1.3]`.
+
+`RandomHumanoidEnv.set_task(task)` reloads the XML and sets the healthy height
+range to 70%–140% of the sampled standing height. See
+[random_humanoid.py](random_humanoid.py) and
+[humanoid_xml_sampler.py](humanoid_xml_sampler.py).
+
 Reuse generated Humanoid tasks with:
 
 ```python
@@ -109,3 +137,12 @@ Run the smoke test:
 ```bash
 python -m xenoverse.metacontrol.tests.test
 ```
+
+To inspect a sampled morphology in a MuJoCo window, run:
+
+```bash
+python -m xenoverse.metacontrol.tests.visual_test
+```
+
+The visual test accepts `--steps`, `--noise-scale`, `--action-scale`, and
+`--seed`. It resets after a fall and removes its temporary XML on exit.
