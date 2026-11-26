@@ -45,6 +45,60 @@ DEFAULT_ACTION_SPACE_32 = [(0.0, 0.2),
                         (0.1, -0.2), (-0.1, -0.2)
                         ]
 
+# Compact navigation action sets.  Each action is (turn_rate, walk_speed),
+# with both values normalized to [-1, 1].
+DEFAULT_ACTION_SPACE_3 = [
+        (0.0, 1.0),
+        (-0.5, 0.0),
+        (0.5, 0.0),
+        ]
+
+DEFAULT_ACTION_SPACE_4 = [
+        (0.0, 1.0),
+        (0.0, -1.0),
+        (-0.5, 0.0),
+        (0.5, 0.0),
+        ]
+
+DEFAULT_ACTION_SPACE_5 = [
+        (0.0, 0.0),
+        *DEFAULT_ACTION_SPACE_4,
+        ]
+
+DEFAULT_TURN_RATES = (-0.5, 0.0, 0.5)
+DEFAULT_WALK_SPEEDS = (-1.0, 0.0, 1.0)
+DEFAULT_ACTION_SPACE_9 = [
+        (turn_rate, walk_speed)
+        for turn_rate in DEFAULT_TURN_RATES
+        for walk_speed in DEFAULT_WALK_SPEEDS
+        ]
+
+DISCRETE_ACTION_SPACE_PRESETS = {
+        "Discrete3": DEFAULT_ACTION_SPACE_3,
+        "Discrete4": DEFAULT_ACTION_SPACE_4,
+        "Discrete5": DEFAULT_ACTION_SPACE_5,
+        "Discrete9": DEFAULT_ACTION_SPACE_9,
+        "Discrete16": DEFAULT_ACTION_SPACE_16,
+        "Discrete32": DEFAULT_ACTION_SPACE_32,
+        }
+
+
+def get_discrete_action_space(action_space_type):
+    """Return a copy of a named built-in discrete action set.
+
+    The action order of the legacy Discrete16 and Discrete32 presets is kept
+    unchanged.  Returning a copy prevents action tables from being shared by
+    environment instances.
+    """
+    try:
+        return list(DISCRETE_ACTION_SPACE_PRESETS[action_space_type])
+    except KeyError as exc:
+        supported = ", ".join(DISCRETE_ACTION_SPACE_PRESETS)
+        raise ValueError(
+                "Unknown discrete action-space preset {!r}. Supported presets: {}"
+                .format(action_space_type, supported)
+                ) from exc
+
 @njit(cache=True)
 def angle_normalization(t):
     while(t > PI):

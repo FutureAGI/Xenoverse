@@ -42,9 +42,11 @@ def _text_io(tokens, output_stream):
 
 def metalang_generator(sample_type='sequences',
                        version='v1',
-                       vocab_size=64,
+                       vocab_size=None,
+                       vocab_size_range=(32, 128),
                        patterns_number=10,
-                       n_gram=3,
+                       n_gram=None,
+                       n_gram_range=None,
                        error_rate=0.15,
                        embedding_size=16,
                        hidden_size=64,
@@ -66,6 +68,8 @@ def metalang_generator(sample_type='sequences',
                                    n_vocab=vocab_size, 
                                    n_patterns=patterns_number, 
                                    n_gram=n_gram, 
+                                   vocab_size_range=vocab_size_range,
+                                   pattern_length_mean_range=n_gram_range or (8, 64),
                                    error_ratio=error_rate) for i in range(samples)]
         elif(version=='v2'):
             tasks = [TaskSamplerV2(seed=i+seed_base,
@@ -73,6 +77,8 @@ def metalang_generator(sample_type='sequences',
                                    n_emb=embedding_size,
                                    n_hidden=hidden_size,
                                    n_gram=n_gram,
+                                   vocab_size_range=vocab_size_range,
+                                   n_gram_range=n_gram_range or (2, 6),
                                    _lambda=lambda_weight
                                    ) for i in range(samples)]
         output_file_name = output
@@ -99,6 +105,8 @@ def metalang_generator(sample_type='sequences',
                                        n_vocab=vocab_size, 
                                        n_patterns=patterns_number, 
                                        n_gram=n_gram, 
+                                       vocab_size_range=vocab_size_range,
+                                       pattern_length_mean_range=n_gram_range or (8, 64),
                                        error_ratio=error_rate) for i in range(samples)]
             elif(version=='v2'):
                 tasks = [TaskSamplerV2(seed=i+seed_base,
@@ -106,6 +114,8 @@ def metalang_generator(sample_type='sequences',
                                        n_emb=embedding_size,
                                        n_hidden=hidden_size,
                                        n_gram=n_gram,
+                                       vocab_size_range=vocab_size_range,
+                                       n_gram_range=n_gram_range or (2, 6),
                                        _lambda=lambda_weight
                                        ) for i in range(samples)]
         batch_number = (samples - 1) // batch_size + 1
@@ -131,12 +141,14 @@ if __name__=='__main__':
     parser.add_argument('--version', type=str, choices=['v1', 'v2'], default='v2')
     parser.add_argument('--sample_type', type=str, choices=['tasks', 'sequences'], default='sequences', help='Generate tasks or sequences')
     parser.add_argument('--task_file', type=str, default=None, help='Specify task file to generate from if the sample_type is sequences. Default will generate task on the fly.')
-    parser.add_argument('--vocab_size', type=int, default=64)
+    parser.add_argument('--vocab_size', type=int, default=None)
+    parser.add_argument('--vocab_size_range', nargs=2, type=int, default=(32, 128))
     parser.add_argument('--embedding_size', type=int, default=16)
     parser.add_argument('--hidden_size', type=int, default=16)
     parser.add_argument('--patterns_number', type=int, default=10)
     parser.add_argument('--error_rate', type=float, default=0.20)
-    parser.add_argument('--n_gram', nargs='+', type=int, default=[3,4,5,6], help="A [List of] length n used for generating tasks")
+    parser.add_argument('--n_gram', nargs='+', type=int, default=None, help="An explicit n or list of choices")
+    parser.add_argument('--n_gram_range', nargs=2, type=int, default=None)
     parser.add_argument('--lambda_weight', type=float, default=5.0, help="Lambda weight multiplied for softmax sampling in MetaLangV2")
     parser.add_argument('--batch_size', type=int, default=1)
     parser.add_argument('--sequence_length', type=int, default=4096)

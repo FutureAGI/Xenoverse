@@ -305,6 +305,27 @@ Use:
 - V2 when you want pseudo-language generation with randomized local statistical structure.
 - V3 when you want an interactive query-answer environment with reward-driven evaluation.
 
+## Semantic task API
+
+All three task samplers now choose a task-local vocabulary size from 32–128 by
+default. An explicit `n_vocab` (V1/V2) or `vocab_size` (V3) overrides the range.
+V1 samples the Poisson mean pattern length from 8–64; V2 samples `n_gram` from
+2–6. Explicit values override those ranges. `seed` controls task sampling.
+
+Each task carries `surface_tokens`, a task-local mapping from model IDs to
+readable entities, numbers, Chinese and English words, letters, and symbols.
+Pass `word_pools` or `surface_tokens` to customize it. Use
+`describe_task(task, version)` for public prompt facts and
+`decode_tokens(task, ids)` to render token IDs. V1/V2 expose
+`sample_semantic()` and V3 exposes `step_semantic(action)` alongside the
+existing numeric APIs.
+V1 uses separate reserved IDs for separators and masks (0 and 1).
+
+ProcDataSyn's `data/metalang/gen_metalang_semantic.py` renders bilingual system
+prompts, textual grades, and semantic JSONL records. Structural segment
+boundaries are stored as JSON fields; they are not automatically model special
+tokens.
+
 ## Common Pitfalls
 
 - Do not rely on `gym.make("meta-language-v2")`; the current repository registers only `meta-language-v3`.

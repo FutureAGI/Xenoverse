@@ -22,10 +22,24 @@
 
 ## 安装与依赖
 
+需要 Python 3.10 或更高版本。建议始终通过当前解释器调用 pip：
+
+```bash
+python3.10 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -e .
+python -m pip install "gymnasium[mujoco]>=1.0.0"
+```
+
+如果虚拟环境中出现 `pip: command not found`，执行 `python -m ensurepip --upgrade`。
+Humanoid 的 `render_mode="human"` 需要桌面 OpenGL；无头环境请使用
+`render_mode="rgb_array"`。
+
 基础安装：
 
 ```bash
-pip install xenoverse
+python -m pip install xenoverse
 ```
 
 本地开发安装：
@@ -33,7 +47,7 @@ pip install xenoverse
 ```bash
 git clone https://github.com/FutureAGI/xenoverse
 cd xenoverse
-pip install .
+python -m pip install .
 ```
 
 重要依赖说明：
@@ -123,11 +137,37 @@ while not (terminated or truncated):
     obs, reward, terminated, truncated, info = env.step(action)
 ```
 
+#### Humanoid 可视化演示
+
+```python
+import time
+import gymnasium as gym
+import xenoverse.metacontrol
+from xenoverse.metacontrol import sample_humanoid
+
+env = gym.make("random-humanoid-v0", render_mode="human")
+env.set_task(sample_humanoid(noise_scale=1.0))
+try:
+    observation, info = env.reset()
+    for _ in range(1000):
+        observation, reward, terminated, truncated, info = env.step(
+            env.action_space.sample()
+        )
+        time.sleep(1 / 60)
+        if terminated or truncated:
+            break
+finally:
+    env.close()
+```
+
+在 human 模式下 Gymnasium 会在 `step(...)` 时自动渲染。随机动作通常会使 Humanoid
+很快倒下；需要截图或视频时使用 `rgb_array` 并调用 `env.render()`。
+
 ## 1. Random CartPole
 
 源码：
 
-- [random_cartpole.py](/C:/Users/fanan/codes/Xenoverse/xenoverse/metacontrol/random_cartpole.py)
+- [random_cartpole.py](random_cartpole.py)
 
 任务采样器：
 
@@ -159,7 +199,7 @@ while not (terminated or truncated):
 
 源码：
 
-- [random_acrobot.py](/C:/Users/fanan/codes/Xenoverse/xenoverse/metacontrol/random_acrobot.py)
+- [random_acrobot.py](random_acrobot.py)
 
 任务采样器：
 
@@ -192,8 +232,8 @@ while not (terminated or truncated):
 
 源码：
 
-- [random_humanoid.py](/C:/Users/fanan/codes/Xenoverse/xenoverse/metacontrol/random_humanoid.py)
-- [humanoid_xml_sampler.py](/C:/Users/fanan/codes/Xenoverse/xenoverse/metacontrol/humanoid_xml_sampler.py)
+- [random_humanoid.py](random_humanoid.py)
+- [humanoid_xml_sampler.py](humanoid_xml_sampler.py)
 
 任务采样器：
 
@@ -307,7 +347,7 @@ CartPole 和 Acrobot 都支持两个比较重要的环境构造参数：
 
 仓库中包含一个基础 humanoid smoke test：
 
-- [tests/test.py](/C:/Users/fanan/codes/Xenoverse/xenoverse/metacontrol/tests/test.py)
+- [tests/test.py](tests/test.py)
 
 如果需要打开 MuJoCo 窗口，直观看到采样后的身体形态，可以运行：
 

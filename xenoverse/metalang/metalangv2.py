@@ -102,6 +102,12 @@ class MetaLangV2():
             raise Exception("Please set task before using data generator")
         return tokens
 
+    def sample_semantic(self, seed=None):
+        tokens = self.data_generator(seed=seed)
+        return {"version": "v2", "token_ids": tokens.tolist(),
+                "segments": [{"type": "sequence", "start": 0,
+                              "end": len(tokens)}]}
+
     def batch_generator(self, batch_size, seed=None):
         if(self.task_set):
             tokens = self.nn.forward(self.L, batch=batch_size, seed=seed)

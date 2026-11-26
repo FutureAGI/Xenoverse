@@ -305,6 +305,25 @@ python -m xenoverse.metalang.generator_v3 --sample_type sequences --task_file ta
 - 如果你想要基于随机局部统计结构的伪语言生成，用 V2。
 - 如果你想要带奖励的交互式 query-answer 环境，用 V3。
 
+## 语义任务接口
+
+三个任务采样器现在默认按 task 随机选取词表大小（32～128）；传入固定的
+`n_vocab`（V1/V2）或 `vocab_size`（V3）可覆盖该行为。V1 的模式长度
+均值默认从 8～64 选取，V2 的 `n_gram` 默认从 2～6 选取；固定值优先于范围。
+`seed` 控制任务参数、模式或权重及可读词元的采样。
+
+每个 task 保存 `surface_tokens`，其位置对应内部整数 ID。普通词元混合实体名、
+数字、中英文词、字母和其他符号；保留 ID 使用专用显示名。可通过
+`word_pools` 或 `surface_tokens` 定制。`describe_task(task, version)` 返回
+可用于生成 System Prompt 的公开事实；`decode_tokens(task, ids)` 将内部
+ID 转为可读词元。V1/V2 提供 `sample_semantic()`，V3 提供
+`step_semantic(action)`，在旧数值接口之外返回结构化片段和评分信息。
+V1 使用不同的保留 ID 表示分隔符和遮蔽符（分别为 0 和 1）。
+
+用于语义数据入库的中英文 System Prompt、文字评分、JSONL Record 和
+训练协议由 ProcDataSyn 的 `data/metalang/gen_metalang_semantic.py` 负责。
+结构化片段边界保存在 JSON 字段中，不会自动注册为模型特殊 token。
+
 ## 常见坑
 
 - 不要继续使用 `gym.make("meta-language-v2")`；当前仓库只注册了 `meta-language-v3`。

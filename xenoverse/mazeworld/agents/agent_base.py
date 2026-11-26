@@ -1,9 +1,6 @@
-import sys
 import numpy
 from queue import Queue
 from copy import deepcopy
-from xenoverse.mazeworld.envs.dynamics import PI, DEFAULT_ACTION_SPACE_16, DEFAULT_ACTION_SPACE_32
-from xenoverse.mazeworld.envs.maze_env import MazeWorldContinuous3D
 
 
 class AgentBase(object):
@@ -30,7 +27,7 @@ class AgentBase(object):
         self._action_space = self.maze_env.list_actions
 
         if(self._action_space is None):
-            raise Exception("For smart agents, maze environment must use Discrete16 or Discrete32")
+            raise Exception("For smart agents, maze environment must use a flat discrete action space")
 
         if("short_term_memory_size" not in kwargs):
             self.short_term_memory_size = 3

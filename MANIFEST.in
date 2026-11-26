@@ -1,0 +1,2 @@
+recursive-include xenoverse/mazeworld/envs/img *.jpg
+recursive-include xenoverse/chemverse/worlds *.json
