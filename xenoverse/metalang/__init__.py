@@ -16,7 +16,8 @@ from gymnasium.envs.registration import register
 from xenoverse.metalang.metalangv1 import MetaLangV1
 from xenoverse.metalang.metalangv2 import MetaLangV2
 from xenoverse.metalang.metalangv3 import MetaLMV3Env
-from xenoverse.metalang.task_sampler import TaskSamplerV1, TaskSamplerV2, TaskSamplerV3
+from xenoverse.metalang.metalangv4 import MetaLangV4
+from xenoverse.metalang.task_sampler import TaskSamplerV1, TaskSamplerV2, TaskSamplerV3, TaskSamplerV4
 from xenoverse.metalang.generator import metalang_generator
 from xenoverse.metalang.generator_v3 import metalang_generator_v3
 from xenoverse.metalang.semantic import decode_tokens, describe_task

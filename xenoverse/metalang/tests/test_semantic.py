@@ -1,10 +1,11 @@
 """Checks for sampled MetaLang task metadata and semantic outputs."""
 
 import unittest
+import numpy as np
 
 from xenoverse.metalang import (
-    MetaLangV1, MetaLangV2, MetaLMV3Env, TaskSamplerV1, TaskSamplerV2,
-    TaskSamplerV3, decode_tokens, describe_task,
+    MetaLangV1, MetaLangV2, MetaLangV4, MetaLMV3Env, TaskSamplerV1, TaskSamplerV2,
+    TaskSamplerV3, TaskSamplerV4, decode_tokens, describe_task,
 )
 
 
@@ -56,6 +57,43 @@ class SemanticMetaLangTests(unittest.TestCase):
         self.assertTrue(result["truncated"])
         self.assertEqual([part["type"] for part in result["segments"]],
                          ["query", "answer"])
+
+    def test_v4_banded_hmm_and_readable_output(self):
+        task = TaskSamplerV4(seed=11, n_vocab=48, n_states=12,
+                             backward_band=2, forward_band=3,
+                             emission_width=4)
+        repeat = TaskSamplerV4(seed=11, n_vocab=48, n_states=12,
+                               backward_band=2, forward_band=3,
+                               emission_width=4)
+        np.testing.assert_array_equal(task["transition"], repeat["transition"])
+        np.testing.assert_allclose(task["transition"].sum(axis=1), 1)
+        np.testing.assert_allclose(task["emission"].sum(axis=1), 1)
+        for state, row in enumerate(task["transition"]):
+            self.assertTrue(np.all(row[:max(0, state - 2)] == 0))
+            self.assertTrue(np.all(row[min(12, state + 4):] == 0))
+            self.assertGreater(np.count_nonzero(row), 1)
+
+        invalid = dict(task)
+        invalid["transition"] = task["transition"].copy()
+        invalid["transition"][0] = 0
+        invalid["transition"][0, 11] = 1
+        with self.assertRaisesRegex(ValueError, "outside its band"):
+            MetaLangV4(L=8).set_task(invalid)
+
+        generator = MetaLangV4(L=128)
+        generator.set_task(task)
+        sample = generator.sample_semantic(seed=19)
+        self.assertEqual(sample["segments"], [
+            {"type": "sequence", "start": 0, "end": 128}])
+        self.assertEqual(sample["token_ids"],
+                         generator.sample_semantic(seed=19)["token_ids"])
+        for before, after in zip(sample["hidden_state_ids"],
+                                 sample["hidden_state_ids"][1:]):
+            self.assertLessEqual(-2, after - before)
+            self.assertLessEqual(after - before, 3)
+        self.assertEqual(len(decode_tokens(task, sample["token_ids"])), 128)
+        self.assertEqual(generator.batch_generator(2, seed=19).shape, (2, 128))
+        self.assertEqual(describe_task(task, "v4")["hidden_state_count"], 12)
 
 
 if __name__ == "__main__":

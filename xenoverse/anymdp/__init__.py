@@ -19,6 +19,9 @@ from xenoverse.anymdp.anymdp_solver_mbrl import AnyMDPSolverMBRL
 from xenoverse.anymdp.anymdp_solver_q import AnyMDPSolverQ
 from xenoverse.anymdp.task_sampler import AnyMDPTaskSampler, GarnetTaskSampler
 from xenoverse.anymdp.task_sampler import AnyPOMDPTaskSampler, MultiTokensAnyPOMDPTaskSampler
+from xenoverse.anymdp.semantic import (attach_semantic_vocabulary,
+                                       decode_observation, decode_action,
+                                       task_system_prompt)
 from xenoverse.anymdp.visualizer import anymdp_task_visualizer
 
 register(

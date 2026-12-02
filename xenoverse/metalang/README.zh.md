@@ -9,14 +9,15 @@
 - `MetaLangV1`：基于重复噪声模式的序列生成。
 - `MetaLangV2`：基于随机 n-gram 模型的伪语言生成。
 - `MetaLMV3Env`：带奖励的交互式 query-answer 环境。
-- `TaskSamplerV1`、`TaskSamplerV2`、`TaskSamplerV3` 三类任务采样器。
+- `MetaLangV4`：基于带状转移 HMM 的序列生成。
+- `TaskSamplerV1`～`TaskSamplerV4` 四类任务采样器。
 - 用于生成任务和合成序列数据的命令行脚本。
 
 ## 一个重要的接口区别
 
 当前模块实际上同时包含两类接口：
 
-- `MetaLangV1` 和 `MetaLangV2` 更像序列生成器，核心方法是 `set_task(...)`、`data_generator(...)` 和 `batch_generator(...)`。
+- `MetaLangV1`、`MetaLangV2` 和 `MetaLangV4` 是序列生成器，核心方法是 `set_task(...)`、`data_generator(...)` 和 `batch_generator(...)`。
 - `MetaLMV3Env` 才是当前包里真正注册成 Gymnasium 环境的接口。
 
 当前注册的 Gym 环境 ID 是：
@@ -32,9 +33,11 @@
 - `MetaLangV1`
 - `MetaLangV2`
 - `MetaLMV3Env`
+- `MetaLangV4`
 - `TaskSamplerV1`
 - `TaskSamplerV2`
 - `TaskSamplerV3`
+- `TaskSamplerV4`
 - `metalang_generator`
 - `metalang_generator_v3`
 
@@ -119,14 +122,36 @@ pip install .
 - `embedding_size`
 - `hidden_size`
 
+### 4. MetaLangV4
+
+`MetaLangV4` 从 task 指定的 HMM 中采样可观测词元。隐藏状态转移矩阵
+只在对角线附近的带内有非零概率，并偏向近邻或自身；每个状态对一组
+相邻的词元 ID 有较高发射概率。词元 ID 再通过 task 的 `surface_tokens`
+显示为实体、数字、中英文词、字母或符号。映射会随机打乱，邻近 ID
+不要求属于同类词元。隐状态不会出现在模型输入中。
+
+`TaskSamplerV4` 可配置 `n_states`、`state_range`、`backward_band`、
+`forward_band` 和 `emission_width`。`sample_semantic()` 会额外返回隐状态
+轨迹，供诊断使用。
+
+```python
+from xenoverse.metalang import MetaLangV4, TaskSamplerV4, decode_tokens
+
+task = TaskSamplerV4(seed=7, n_states=16, backward_band=2, forward_band=3)
+generator = MetaLangV4(L=128)
+generator.set_task(task)
+sample = generator.sample_semantic(seed=8)
+words = decode_tokens(task, sample["token_ids"])
+```
+
 ## 推荐工作流
 
 这个模块推荐两种使用方式：
 
-### 工作流 A：把 V1 / V2 当作合成序列生成器使用
+### 工作流 A：把 V1 / V2 / V4 当作合成序列生成器使用
 
 1. 创建生成器实例。
-2. 用 `TaskSamplerV1` 或 `TaskSamplerV2` 采样任务。
+2. 用对应版本的 `TaskSampler` 采样任务。
 3. 调用 `set_task(task)`。
 4. 通过 `data_generator(...)` 或 `batch_generator(...)` 生成序列。
 
@@ -229,10 +254,10 @@ V3 的重要说明：
 
 模块提供两个数据生成脚本：
 
-- `generator.py`：用于 V1 和 V2
+- `generator.py`：用于 V1、V2 和 V4
 - `generator_v3.py`：用于 V3
 
-## V1 / V2 的 CLI
+## V1 / V2 / V4 的 CLI
 
 生成任务：
 
@@ -254,7 +279,7 @@ python -m xenoverse.metalang.generator --sample_type sequences --version v2 --sa
 
 `generator.py` 的重要参数包括：
 
-- `--version {v1,v2}`
+- `--version {v1,v2,v4}`
 - `--sample_type {tasks,sequences}`
 - `--task_file`
 - `--vocab_size`
@@ -297,26 +322,32 @@ python -m xenoverse.metalang.generator_v3 --sample_type sequences --task_file ta
 - `--output_type {txt,npy}`
 - `--output`
 
-## 如何选择 V1、V2 和 V3
+## 如何选择 V1～V4
 
 适用建议：
 
 - 如果你想要带噪声的重复模式和长程 recurrence，用 V1。
 - 如果你想要基于随机局部统计结构的伪语言生成，用 V2。
 - 如果你想要带奖励的交互式 query-answer 环境，用 V3。
+- 如果你想要具有局部隐状态转移和有结构发射分布的序列，用 V4。
 
 ## 语义任务接口
 
-三个任务采样器现在默认按 task 随机选取词表大小（32～128）；传入固定的
-`n_vocab`（V1/V2）或 `vocab_size`（V3）可覆盖该行为。V1 的模式长度
+四个任务采样器默认按 task 随机选取词表大小（32～128）；传入固定的
+`n_vocab`（V1/V2/V4）或 `vocab_size`（V3）可覆盖该行为。V1 的模式长度
 均值默认从 8～64 选取，V2 的 `n_gram` 默认从 2～6 选取；固定值优先于范围。
 `seed` 控制任务参数、模式或权重及可读词元的采样。
 
 每个 task 保存 `surface_tokens`，其位置对应内部整数 ID。普通词元混合实体名、
-数字、中英文词、字母和其他符号；保留 ID 使用专用显示名。可通过
-`word_pools` 或 `surface_tokens` 定制。`describe_task(task, version)` 返回
+数字、中英文词、字母和其他符号；保留 ID 使用专用显示名。默认从
+`xenoverse.token_groups` 的 256 个确定性种子组中随机选 2～4 组，去重后
+打乱映射；组合按需生成，不预先存储。`token_group_count` 可指定组合组数，
+`token_group_ids` 可指定具体种子组，`number_range` 可限制纯数字词元范围。
+task 保存 `token_group_id` 和 `token_group_ids`，供追溯使用。也可通过
+`word_pools` 或 `surface_tokens` 定制。其他环境可以直接调用
+`xenoverse.token_groups.sample_token_mapping(size, seed=...)`。`describe_task(task, version)` 返回
 可用于生成 System Prompt 的公开事实；`decode_tokens(task, ids)` 将内部
-ID 转为可读词元。V1/V2 提供 `sample_semantic()`，V3 提供
+ID 转为可读词元。V1/V2/V4 提供 `sample_semantic()`，V3 提供
 `step_semantic(action)`，在旧数值接口之外返回结构化片段和评分信息。
 V1 使用不同的保留 ID 表示分隔符和遮蔽符（分别为 0 和 1）。
 
@@ -327,7 +358,7 @@ V1 使用不同的保留 ID 表示分隔符和遮蔽符（分别为 0 和 1）�
 ## 常见坑
 
 - 不要继续使用 `gym.make("meta-language-v2")`；当前仓库只注册了 `meta-language-v3`。
-- V1 和 V2 在当前代码里不是标准 Gym 环境，更适合作为生成器使用。
+- V1、V2 和 V4 在当前代码里不是标准 Gym 环境，更适合作为生成器使用。
 - 生成数据或调用 `reset()` 之前都要先执行 `set_task(...)`。
 - V3 的 `reset()` 只返回 observation，不返回 `(observation, info)` 二元组。
 - 在 V3 中，`info["label"]` 很适合做评估，但它不是 agent 的动作。
@@ -337,8 +368,9 @@ V1 使用不同的保留 ID 表示分隔符和遮蔽符（分别为 0 和 1）�
 - `metalangv1.py`：重复模式生成器。
 - `metalangv2.py`：随机 n-gram 伪语言生成器。
 - `metalangv3.py`：交互式 query-answer 环境。
-- `task_sampler.py`：三类任务采样器。
-- `generator.py`：V1/V2 命令行生成脚本。
+- `metalangv4.py`：带状转移 HMM 序列生成器。
+- `task_sampler.py`：四类任务采样器。
+- `generator.py`：V1/V2/V4 命令行生成脚本。
 - `generator_v3.py`：V3 命令行生成脚本。
 
 ## 参考文献

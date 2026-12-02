@@ -70,6 +70,21 @@ Important: `reset()` requires that a task has already been set.
 
 ## Quick Start
 
+Each sampled task also stores `visible_tokens` and `action_tokens`. These are
+separate task-local mappings from integer IDs to words sampled from
+`xenoverse.token_groups`. State IDs in MDP tasks and observation IDs in POMDP
+tasks use `visible_tokens`; actions use `action_tokens`. The two vocabularies
+have distinct seed groups and no shared display tokens. The Gymnasium API
+continues to use integer IDs. For language data, use `decode_observation(task,
+id)`, `decode_action(task, id)`, and `task_system_prompt(task)` from
+`xenoverse.anymdp`. The task prompt lists every valid action token and explains
+the `Action=token` text format and `SelectAction` argument. POMDP prompts do
+not reveal hidden states. ProcDataSyn renders these mappings in semantic
+Records, while keeping raw IDs in structured annotations.
+Task samplers accept `visible_group_ids`, `action_group_ids`,
+`visible_group_count`, and `action_group_count` to fix either mapping;
+otherwise each side independently samples a mixture of two to four groups.
+
 ### 1. Standard MDP
 
 ```python

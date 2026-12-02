@@ -23,7 +23,8 @@ import numpy
 import pickle
 from xenoverse.metalang import MetaLangV1
 from xenoverse.metalang import MetaLangV2
-from xenoverse.metalang import TaskSamplerV1, TaskSamplerV2
+from xenoverse.metalang import MetaLangV4
+from xenoverse.metalang import TaskSamplerV1, TaskSamplerV2, TaskSamplerV4
 
 def _text_io(tokens, output_stream):
     if(isinstance(output_stream, _io.TextIOWrapper)):
@@ -47,6 +48,11 @@ def metalang_generator(sample_type='sequences',
                        patterns_number=10,
                        n_gram=None,
                        n_gram_range=None,
+                       n_states=None,
+                       state_range=(8, 32),
+                       backward_band=None,
+                       forward_band=None,
+                       emission_width=None,
                        error_rate=0.15,
                        embedding_size=16,
                        hidden_size=64,
@@ -81,6 +87,14 @@ def metalang_generator(sample_type='sequences',
                                    n_gram_range=n_gram_range or (2, 6),
                                    _lambda=lambda_weight
                                    ) for i in range(samples)]
+        elif(version=='v4'):
+            tasks = [TaskSamplerV4(seed=i+seed_base, n_vocab=vocab_size,
+                                   vocab_size_range=vocab_size_range,
+                                   n_states=n_states, state_range=state_range,
+                                   backward_band=backward_band,
+                                   forward_band=forward_band,
+                                   emission_width=emission_width)
+                     for i in range(samples)]
         output_file_name = output
         if(not output_file_name.endswith('.pkl')):
             output_file_name += '.pkl'
@@ -90,6 +104,8 @@ def metalang_generator(sample_type='sequences',
             env = MetaLangV1(L=sequence_length)
         elif(version == 'v2'):
             env = MetaLangV2(L=sequence_length)
+        elif(version == 'v4'):
+            env = MetaLangV4(L=sequence_length)
 
         if(task_file is None):
             tasks = None
@@ -118,6 +134,14 @@ def metalang_generator(sample_type='sequences',
                                        n_gram_range=n_gram_range or (2, 6),
                                        _lambda=lambda_weight
                                        ) for i in range(samples)]
+            elif(version=='v4'):
+                tasks = [TaskSamplerV4(seed=i+seed_base, n_vocab=vocab_size,
+                                       vocab_size_range=vocab_size_range,
+                                       n_states=n_states, state_range=state_range,
+                                       backward_band=backward_band,
+                                       forward_band=forward_band,
+                                       emission_width=emission_width)
+                         for i in range(samples)]
         batch_number = (samples - 1) // batch_size + 1
         tokens = []
         if(len(tasks) < batch_number):
@@ -138,7 +162,7 @@ def metalang_generator(sample_type='sequences',
 
 if __name__=='__main__':
     parser = argparse.ArgumentParser(description='Generating Meta Language Tasks or Sequences')
-    parser.add_argument('--version', type=str, choices=['v1', 'v2'], default='v2')
+    parser.add_argument('--version', type=str, choices=['v1', 'v2', 'v4'], default='v2')
     parser.add_argument('--sample_type', type=str, choices=['tasks', 'sequences'], default='sequences', help='Generate tasks or sequences')
     parser.add_argument('--task_file', type=str, default=None, help='Specify task file to generate from if the sample_type is sequences. Default will generate task on the fly.')
     parser.add_argument('--vocab_size', type=int, default=None)
@@ -149,6 +173,11 @@ if __name__=='__main__':
     parser.add_argument('--error_rate', type=float, default=0.20)
     parser.add_argument('--n_gram', nargs='+', type=int, default=None, help="An explicit n or list of choices")
     parser.add_argument('--n_gram_range', nargs=2, type=int, default=None)
+    parser.add_argument('--n_states', type=int, default=None)
+    parser.add_argument('--state_range', nargs=2, type=int, default=(8, 32))
+    parser.add_argument('--backward_band', type=int, default=None)
+    parser.add_argument('--forward_band', type=int, default=None)
+    parser.add_argument('--emission_width', type=int, default=None)
     parser.add_argument('--lambda_weight', type=float, default=5.0, help="Lambda weight multiplied for softmax sampling in MetaLangV2")
     parser.add_argument('--batch_size', type=int, default=1)
     parser.add_argument('--sequence_length', type=int, default=4096)

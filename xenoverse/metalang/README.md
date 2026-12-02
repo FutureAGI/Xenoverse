@@ -9,14 +9,15 @@ English | [中文](README.zh.md)
 - `MetaLangV1`: repeated noisy pattern sequences.
 - `MetaLangV2`: randomized n-gram pseudo-language generation.
 - `MetaLMV3Env`: an interactive query-answer environment with rewards.
-- `TaskSamplerV1`, `TaskSamplerV2`, and `TaskSamplerV3` for sampling tasks.
+- `MetaLangV4`: sequence generation from a banded hidden Markov model.
+- `TaskSamplerV1` through `TaskSamplerV4` for sampling tasks.
 - Command-line generators for creating tasks and synthetic sequence datasets.
 
 ## Important API Distinction
 
 This module currently mixes two styles of interfaces:
 
-- `MetaLangV1` and `MetaLangV2` are sequence generators with `set_task(...)`, `data_generator(...)`, and `batch_generator(...)`.
+- `MetaLangV1`, `MetaLangV2`, and `MetaLangV4` are sequence generators with `set_task(...)`, `data_generator(...)`, and `batch_generator(...)`.
 - `MetaLMV3Env` is the only Gymnasium environment currently registered in the package.
 
 The currently registered Gym environment ID is:
@@ -32,9 +33,11 @@ The module exports:
 - `MetaLangV1`
 - `MetaLangV2`
 - `MetaLMV3Env`
+- `MetaLangV4`
 - `TaskSamplerV1`
 - `TaskSamplerV2`
 - `TaskSamplerV3`
+- `TaskSamplerV4`
 - `metalang_generator`
 - `metalang_generator_v3`
 
@@ -119,14 +122,37 @@ Key task parameters include:
 - `embedding_size`
 - `hidden_size`
 
+### 4. MetaLangV4
+
+`MetaLangV4` samples observed tokens from a task-specific HMM. Hidden-state
+transitions have nonzero probability only within a band around the diagonal,
+with nearby transitions favored. Each state preferentially emits a small,
+overlapping group of token IDs. The task's `surface_tokens` renders those IDs
+as entities, numbers, Chinese or English words, letters, and symbols. Hidden
+states are not shown to the model.
+
+`TaskSamplerV4` accepts `n_states`, `state_range`, `backward_band`,
+`forward_band`, and `emission_width`. `sample_semantic()` also returns the
+hidden-state path for diagnostics.
+
+```python
+from xenoverse.metalang import MetaLangV4, TaskSamplerV4, decode_tokens
+
+task = TaskSamplerV4(seed=7, n_states=16, backward_band=2, forward_band=3)
+generator = MetaLangV4(L=128)
+generator.set_task(task)
+sample = generator.sample_semantic(seed=8)
+words = decode_tokens(task, sample["token_ids"])
+```
+
 ## Recommended Workflows
 
 There are two recommended ways to use this module:
 
-### Workflow A: use V1 or V2 as synthetic sequence generators
+### Workflow A: use V1, V2, or V4 as synthetic sequence generators
 
 1. Create a generator instance.
-2. Sample a task with `TaskSamplerV1` or `TaskSamplerV2`.
+2. Sample a task with the corresponding `TaskSampler`.
 3. Call `set_task(task)`.
 4. Generate sequences with `data_generator(...)` or `batch_generator(...)`.
 
@@ -229,10 +255,10 @@ In practice:
 
 The module provides two dataset-generation scripts:
 
-- `generator.py` for V1 and V2
+- `generator.py` for V1, V2, and V4
 - `generator_v3.py` for V3
 
-## CLI for V1 / V2
+## CLI for V1 / V2 / V4
 
 Generate tasks:
 
@@ -252,9 +278,13 @@ Generate sequences while sampling tasks on the fly:
 python -m xenoverse.metalang.generator --sample_type sequences --version v2 --samples 1000 --output sequences.txt --output_type txt
 ```
 
+For banded HMM sequences, use `--version v4` and optionally specify
+`--n_states`, `--state_range`, `--backward_band`, `--forward_band`, and
+`--emission_width`.
+
 Important CLI options for `generator.py` include:
 
-- `--version {v1,v2}`
+- `--version {v1,v2,v4}`
 - `--sample_type {tasks,sequences}`
 - `--task_file`
 - `--vocab_size`
@@ -297,29 +327,41 @@ Important CLI options for `generator_v3.py` include:
 - `--output_type {txt,npy}`
 - `--output`
 
-## Choosing Between V1, V2, and V3
+## Choosing Among V1–V4
 
 Use:
 
 - V1 when you want repeated patterns with corruption and long-range recurrence.
 - V2 when you want pseudo-language generation with randomized local statistical structure.
 - V3 when you want an interactive query-answer environment with reward-driven evaluation.
+- V4 when you want local hidden-state transitions and structured emissions.
 
 ## Semantic task API
 
-All three task samplers now choose a task-local vocabulary size from 32–128 by
-default. An explicit `n_vocab` (V1/V2) or `vocab_size` (V3) overrides the range.
+All four task samplers choose a task-local vocabulary size from 32–128 by
+default. An explicit `n_vocab` (V1/V2/V4) or `vocab_size` (V3) overrides the range.
 V1 samples the Poisson mean pattern length from 8–64; V2 samples `n_gram` from
 2–6. Explicit values override those ranges. `seed` controls task sampling.
 
 Each task carries `surface_tokens`, a task-local mapping from model IDs to
 readable entities, numbers, Chinese and English words, letters, and symbols.
-Pass `word_pools` or `surface_tokens` to customize it. Use
+By default, the shared `xenoverse.token_groups` catalog samples two to four
+of its 256 deterministic seed groups, deduplicates their words, and shuffles
+the result before assigning IDs. Adjacent IDs do not imply the same word
+category. Mixtures are created on demand rather than stored in a large catalog.
+Pass `token_group_count=2|3|4` or `token_group_ids=(...)` to select a mixture,
+and `number_range=(low, high)` to restrict numeric display tokens. Tasks store
+`token_group_id` and `token_group_ids` for provenance. Existing `word_pools`
+and `surface_tokens` overrides remain available. Use
 `describe_task(task, version)` for public prompt facts and
-`decode_tokens(task, ids)` to render token IDs. V1/V2 expose
-`sample_semantic()` and V3 exposes `step_semantic(action)` alongside the
-existing numeric APIs.
+`decode_tokens(task, ids)` to render token IDs. V1, V2, and V4 expose
+`sample_semantic()`; V3 exposes `step_semantic(action)` alongside the existing
+numeric APIs.
 V1 uses separate reserved IDs for separators and masks (0 and 1).
+
+Other environments can call `xenoverse.token_groups.sample_token_mapping(size,
+seed=...)` to map integer IDs to a mixed vocabulary. The returned dictionary
+contains `surface_tokens`, `token_group_id`, and `token_group_ids`.
 
 ProcDataSyn's `data/metalang/gen_metalang_semantic.py` renders bilingual system
 prompts, textual grades, and semantic JSONL records. Structural segment
@@ -329,7 +371,7 @@ tokens.
 ## Common Pitfalls
 
 - Do not rely on `gym.make("meta-language-v2")`; the current repository registers only `meta-language-v3`.
-- V1 and V2 are not standard Gym environments in the current codebase; use them as generators.
+- V1, V2, and V4 are not standard Gym environments in the current codebase; use them as generators.
 - Always call `set_task(...)` before generating data or calling `reset()`.
 - V3 `reset()` returns only the observation, not an `(observation, info)` tuple.
 - In V3, `info["label"]` is useful for evaluation but should not be confused with the agent action.
@@ -339,8 +381,9 @@ tokens.
 - `metalangv1.py`: repeated-pattern generator.
 - `metalangv2.py`: randomized n-gram pseudo-language generator.
 - `metalangv3.py`: interactive query-answer environment.
-- `task_sampler.py`: task samplers for all three families.
-- `generator.py`: V1/V2 command-line generation.
+- `metalangv4.py`: banded HMM sequence generator.
+- `task_sampler.py`: task samplers for all four families.
+- `generator.py`: V1/V2/V4 command-line generation.
 - `generator_v3.py`: V3 command-line generation.
 
 ## References

@@ -70,6 +70,19 @@ pip install ".[anymdp]"
 
 ## 快速开始
 
+每个新采样的 task 还保存 `visible_tokens` 和 `action_tokens`，分别将整数 ID
+映射到 `xenoverse.token_groups` 的任务级显示词元。MDP 的 State 和 POMDP 的
+Observation 使用前者，Action 使用后者；两套映射选择不同的种子组，显示词元
+也不会重合。Gymnasium 环境仍使用整数 ID。生成语言数据时，可调用
+`xenoverse.anymdp` 的 `decode_observation(task, id)`、
+`decode_action(task, id)` 和 `task_system_prompt(task)`。任务级 Prompt
+列出所有合法动作词元及 `Action=词元`、`SelectAction` 参数格式；POMDP
+不会暴露隐藏状态。ProcDataSyn 在语义 Record 中显示这些词元，同时保留
+结构化整数 ID。
+任务采样器可传 `visible_group_ids`、`action_group_ids`、
+`visible_group_count` 和 `action_group_count` 指定组；默认两侧分别随机
+混合 2～4 个种子组。
+
 ### 1. 标准 MDP
 
 ```python
