@@ -101,6 +101,11 @@ result = backend.handle_request(
 ```
 
 The backend is the recommended integration point for external agents. It samples environments, manages sessions, and accepts `{name, arguments}` function-call payloads.
+External Responses API clients can request flat function tools with
+`backend.handle_request({"action": "get_session_summary", "session_id": session_id,
+"tool_format": "responses"})["function_tools"]`. The default `chat` format keeps
+the nested `{"type": "function", "function": {...}}` schema. Both formats
+dispatch through the same `dispatch_function_call` action.
 
 ## Agent-Facing Tools
 

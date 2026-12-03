@@ -35,6 +35,25 @@ class SciResearchBackendTests(unittest.TestCase):
         self.assertTrue(any(tool["function"]["name"] == "list_purchasable" for tool in tools))
         self.assertTrue(any(tool["function"]["name"] == "restate_task_goal" for tool in tools))
 
+    def test_responses_tool_format_for_external_callers(self) -> None:
+        backend = SciResearchBackend()
+        session = self._create_session(backend, seed=11)
+        result = backend.handle_request({
+            "action": "get_session_summary", "session_id": session["session_id"],
+            "tool_format": "responses",
+        })
+        self.assertTrue(result["success"])
+        tool = next(tool for tool in result["function_tools"]
+                    if tool["name"] == "list_purchasable")
+        self.assertEqual(tool["type"], "function")
+        self.assertIn("parameters", tool)
+        self.assertNotIn("function", tool)
+        invalid = backend.handle_request({
+            "action": "get_session_summary", "session_id": session["session_id"],
+            "tool_format": "unknown",
+        })
+        self.assertFalse(invalid["success"])
+
     def test_backend_dispatch_function_call_round_trip(self) -> None:
         backend = SciResearchBackend()
         session = self._create_session(backend, seed=13)

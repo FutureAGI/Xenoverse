@@ -47,14 +47,14 @@ class SciResearchBackend:
             raise KeyError(f"Unknown sci_research session: {session_id}")
         return self._sessions[session_id]
 
-    def get_session_summary(self, session_id: str) -> Dict[str, Any]:
+    def get_session_summary(self, session_id: str, tool_format: str = "chat") -> Dict[str, Any]:
         env = self.get_session(session_id)
         return {
             "session_id": session_id,
             "task_type": "SCI_RESEARCH",
             "task_description": env.get_task_goal(),
             "summary": env.public_state(),
-            "function_tools": env.get_function_tools(),
+            "function_tools": env.get_function_tools(format=tool_format),
         }
 
     def export_internal_task(self, session_id: str) -> Dict[str, Any]:
@@ -98,7 +98,8 @@ class SciResearchBackend:
                 session_id = request.get("session_id")
                 if not session_id:
                     return {"success": False, "message": "Missing session_id for get_session_summary."}
-                response = self.get_session_summary(session_id)
+                response = self.get_session_summary(
+                    session_id, tool_format=request.get("tool_format", "chat"))
                 return {"success": True, **response}
 
             if action == "export_internal_task":

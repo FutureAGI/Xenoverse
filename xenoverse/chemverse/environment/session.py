@@ -539,8 +539,12 @@ class SciResearchEnv(ChemistryEnvironment):
         task = self.get_task()
         return task.get("public_task", {})
 
-    def get_function_tools(self) -> List[Dict[str, Any]]:
-        return _FUNCTION_TOOLS
+    def get_function_tools(self, format: str = "chat") -> List[Dict[str, Any]]:
+        if format == "chat":
+            return _FUNCTION_TOOLS
+        if format == "responses":
+            return [{"type": "function", **tool["function"]} for tool in _FUNCTION_TOOLS]
+        raise ValueError(f"Unsupported function tool format: {format}")
 
     def get_function_tools_prompt(self) -> str:
         return (
